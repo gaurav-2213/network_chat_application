@@ -1,0 +1,9 @@
+# Node dependencies
+node_modules/
+
+# Mac OS X
+.DS_Store
+
+# Temporary files
+tempCodeRunnerFile.js
+chat.db
