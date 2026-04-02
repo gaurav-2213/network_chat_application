@@ -46,6 +46,7 @@ io.on('connection',(socket) => {
             //sockets connects ko listen krega
             users[socket.id] = name; 
             socket.broadcast.emit('user-joined',name);
+            io.emit('active-users', Object.values(users));
             // jisne join kiya usko chorke sbko emit krega
         });
     });
@@ -66,6 +67,7 @@ io.on('connection',(socket) => {
         if(users[socket.id]){
             socket.broadcast.emit('left',users[socket.id]);
             delete users[socket.id];
+            io.emit('active-users', Object.values(users));
         }
     });
 });
