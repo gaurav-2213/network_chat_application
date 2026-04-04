@@ -3,27 +3,62 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>gupsup</title>
+    <title>iChat - Modern Messaging</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-
     <script type="module" src="client.js"></script>
     <link rel="stylesheet" href="css/style.css">
     <link rel="icon" href="data:,">
 </head>
 <body> 
-    <nav>
-        <h1>Welcome to ichat app</h1>
-        <!-- <img class="logo" src="chat.png" alt=""> -->
-    </nav>
-    <div class="container">
-    </div> 
-    <div id="send">
-        <form action="#" id="send-container">
-            <label for="messageInp" class="visually-hidden">Message</label>
-            <input type="text" name="messageInp" id="messageInp" placeholder="Type a message..." title="Enter your message">
-            <button class="btn" type="submit" title="Send Message">Send</button>
-        </form>
+    <!-- Login Modal -->
+    <div id="loginModal" class="modal-overlay">
+        <div class="modal-content">
+            <h2 class="modal-title">Welcome to iChat</h2>
+            <p class="modal-desc">Enter your name to join the global chat room</p>
+            <form id="login-form">
+                <input type="text" id="nameInput" placeholder="Your Name" required autocomplete="off">
+                <button type="submit" class="primary-btn">Join Chat</button>
+            </form>
+        </div>
     </div>
-    
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>iChat</h2>
+            </div>
+            <div class="sidebar-content">
+                <h3>Online Users (<span id="userCount">0</span>)</h3>
+                <ul id="userList" class="user-list">
+                    <!-- Users will be injected here -->
+                </ul>
+            </div>
+        </aside>
+
+        <!-- Main Chat Area -->
+        <main class="chat-area">
+            <header class="chat-header">
+                <div class="header-info">
+                    <h2>Global Room</h2>
+                </div>
+            </header>
+            <div class="container message-container">
+                <!-- Messages will be injected here -->
+            </div> 
+            <div id="send" class="input-area">
+                <form action="#" id="send-container" class="send-form">
+                    <label for="messageInp" class="visually-hidden">Message</label>
+                    <input type="text" name="messageInp" id="messageInp" placeholder="Type a message..." title="Enter your message" autocomplete="off">
+                    <button class="primary-btn submit-btn" type="submit" title="Send Message">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </button>
+                </form>
+            </div>
+        </main>
+    </div>
 </body>
 </html>
