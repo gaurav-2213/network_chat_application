@@ -3,7 +3,9 @@ const socket = io('http://localhost:8001');
 
 const form = document.getElementById('send-container');
 const messageInput = document.getElementById('messageInp');
-const messageContainer = document.querySelector(".message-container");
+const globalContainer = document.querySelector(".message-container");
+const privateContainer = document.getElementById('private-messages') || null;
+
 
 const loginForm = document.getElementById('login-form');
 const loginModal = document.getElementById('loginModal');
@@ -13,6 +15,11 @@ const userList = document.getElementById('userList');
 const userCount = document.getElementById('userCount');
 
 let myName = "";
+let currentTab = 'global';
+let currentPrivateUser = null;
+let typingTimer = null;
+let typingUsers = new Set();
+
 
 // Format Time helper
 const formatTime = (dateString) => {
@@ -21,7 +28,11 @@ const formatTime = (dateString) => {
 };
 
 // Append message helper
-const append = (name, message, position, timestamp) => {
+const getCurrentContainer = () => currentTab === 'global' ? globalContainer : privateContainer;
+
+const append = (name, message, position, timestamp, container = null) => {
+    container = container || getCurrentContainer();
+    if (!container) return;
     const messageElement = document.createElement('div');
     messageElement.classList.add('message', position);
 
@@ -38,7 +49,6 @@ const append = (name, message, position, timestamp) => {
                 <div class="message-time">${timeStr}</div>
             `;
         } else {
-            // right -> don't show name
             innerHTML = `
                 <div class="message-bubble">${message}</div>
                 <div class="message-time">${timeStr}</div>
@@ -47,9 +57,10 @@ const append = (name, message, position, timestamp) => {
     }
 
     messageElement.innerHTML = innerHTML;
-    messageContainer.append(messageElement);
-    messageContainer.scrollTop = messageContainer.scrollHeight;
+    container.append(messageElement);
+    container.scrollTop = container.scrollHeight;
 };
+
 
 // Login Logic
 loginForm.addEventListener('submit', (e) => {
@@ -64,6 +75,16 @@ loginForm.addEventListener('submit', (e) => {
     socket.emit('new-user-joined', myName);
 });
 
+// Typing logic
+let typingTimeout;
+messageInput.addEventListener('input', () => {
+    socket.emit('typing');
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+        socket.emit('stop-typing');
+    }, 1000);
+});
+
 // Chat Logic
 form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -71,26 +92,33 @@ form.addEventListener('submit', (e) => {
     if (message.length === 0) return;
     
     append(myName, message, 'right');
-    socket.emit('send', message);
+    if (currentPrivateUser) {
+        socket.emit('private-message', {targetName: currentPrivateUser, message});
+    } else {
+        socket.emit('send', message);
+    }
     messageInput.value = '';
 });
 
+
 // Socket Events
 socket.on("chat-history", (history) => {
-    messageContainer.innerHTML = ''; // clear initial empty state if any
+    globalContainer.innerHTML = ''; // clear initial empty state if any
     history.forEach(data => {
         const position = (data.name === myName) ? 'right' : 'left';
-        append(data.name, data.message, position, data.timestamp);
+        append(data.name, data.message, position, data.timestamp, globalContainer);
     });
 });
+
 
 socket.on('user-joined', name => {
     append("", `${name} joined the chat`, 'center');
 });
 
 socket.on("receive", (data) => {
-    append(data.name, data.message, "left");
+    append(data.name, data.message, "left", null, globalContainer);
 });
+
 
 socket.on('left', name => {
     append("", `${name} left the chat`, 'center');
@@ -104,6 +132,9 @@ socket.on('active-users', (users) => {
     users.forEach(user => {
         const li = document.createElement('li');
         li.classList.add('user-item');
+        li.dataset.user = user;
+        li.style.cursor = 'pointer';
+        li.onclick = () => setPrivateChat(user);
         
         const initial = user ? user.charAt(0).toUpperCase() : '?';
         
@@ -114,4 +145,74 @@ socket.on('active-users', (users) => {
         `;
         userList.appendChild(li);
     });
+});
+
+// Private chat functions
+function setPrivateChat(user) {
+    if (user === myName) return;
+    currentPrivateUser = user;
+    currentTab = 'private';
+    if (privateContainer) {
+        privateContainer.innerHTML = '';
+        privateContainer.style.display = 'flex';
+        privateContainer.classList.add('container');
+        globalContainer.style.display = 'none';
+        append('', `${user} - Private Chat`, 'center', null, privateContainer);
+    }
+    updateTabUI();
+}
+
+function updateTabUI() {
+    const title = document.getElementById('chat-title');
+    const globalSwitch = document.getElementById('global-switch');
+    if (title) title.textContent = currentPrivateUser ? `Chat with ${currentPrivateUser}` : 'Global Room';
+    if (globalSwitch) globalSwitch.style.display = currentPrivateUser ? 'inline-block' : 'none';
+}
+
+
+// Global tab switch (add button later)
+function setGlobalChat() {
+    currentPrivateUser = null;
+    currentTab = 'global';
+    if (privateContainer) privateContainer.style.display = 'none';
+    globalContainer.style.display = 'flex';
+    updateTabUI();
+}
+
+// Typing indicator
+function updateTypingIndicator(container = getCurrentContainer()) {
+    const indicator = container.querySelector('.typing-indicator') || createTypingIndicator(container);
+    if (typingUsers.size > 0) {
+        indicator.textContent = [...typingUsers].join(', ') + ' is typing...';
+        indicator.style.display = 'block';
+    } else {
+        indicator.style.display = 'none';
+    }
+}
+
+function createTypingIndicator(container) {
+    const indicator = document.createElement('div');
+    indicator.className = 'message center typing-indicator';
+    indicator.innerHTML = '<div class="message-bubble"></div>';
+    container.appendChild(indicator);
+    return indicator.querySelector('.message-bubble');
+}
+
+socket.on('typing', (name) => {
+    if (name !== myName) {
+        typingUsers.add(name);
+        updateTypingIndicator();
+    }
+});
+
+socket.on('stop-typing', (name) => {
+    typingUsers.delete(name);
+    updateTypingIndicator();
+});
+
+socket.on('private-receive', (data) => {
+    if (currentPrivateUser === data.to || currentPrivateUser === data.name) {
+        const position = data.isOwn ? 'right' : 'left';
+        append(data.name, data.message, position, null, privateContainer);
+    }
 });

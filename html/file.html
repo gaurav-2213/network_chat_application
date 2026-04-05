@@ -43,12 +43,16 @@
         <main class="chat-area">
             <header class="chat-header">
                 <div class="header-info">
-                    <h2>Global Room</h2>
-                </div>
-            </header>
-            <div class="container message-container">
-                <!-- Messages will be injected here -->
-            </div> 
+                <h2 id="chat-title">Global Room</h2>
+                <button id="global-switch" class="tab-btn" onclick="setGlobalChat()" style="font-size: 0.875rem; padding: 0.25rem 0.75rem;">Global</button>
+            </div>
+        </header>
+        <div class="container message-container" id="global-messages">
+            <!-- Global messages injected here -->
+        </div>
+        <div id="private-messages" class="message-container" style="display: none; padding: 2rem;">
+            <!-- Private messages -->
+        </div> 
             <div id="send" class="input-area">
                 <form action="#" id="send-container" class="send-form">
                     <label for="messageInp" class="visually-hidden">Message</label>

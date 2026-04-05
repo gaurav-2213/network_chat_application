@@ -1,8 +1,8 @@
 // node server which will handle socket io connections
 const sqlite3 = require('sqlite3').verbose();
 
-const io=require('socket.io')(8001, {
-    cors:{ 
+const io = require('socket.io')(8001, {
+    cors: { 
       origin: "*",
     }
 });
@@ -27,12 +27,12 @@ const db = new sqlite3.Database('./chat.db', (err) => {
     }
 });
 
-const users={};
+const users = {};
+const userToSocket = {};
 
-io.on('connection',(socket) => {
-    //listen krega incomming events ko
+io.on('connection', (socket) => {
     socket.on('new-user-joined', (name) => {
-        console.log("New user",name);
+        console.log("New user", name);
         
         // Fetch last 50 messages and send them to the new user
         db.all("SELECT name, message, timestamp FROM messages ORDER BY timestamp DESC LIMIT 50", [], (err, rows) => {
@@ -43,11 +43,10 @@ io.on('connection',(socket) => {
             // Reverse the array to send them in chronological order
             socket.emit('chat-history', rows.reverse());
             
-            //sockets connects ko listen krega
             users[socket.id] = name; 
-            socket.broadcast.emit('user-joined',name);
+            userToSocket[name] = socket.id;
+            socket.broadcast.emit('user-joined', name);
             io.emit('active-users', Object.values(users));
-            // jisne join kiya usko chorke sbko emit krega
         });
     });
 
@@ -60,14 +59,39 @@ io.on('connection',(socket) => {
             }
         });
         
-        socket.broadcast.emit('receive',{message: message, name:name});
+        socket.broadcast.emit('receive', {message: message, name: name});
     });
 
     socket.on('disconnect', () => {
-        if(users[socket.id]){
-            socket.broadcast.emit('left',users[socket.id]);
+        if (users[socket.id]) {
+            const name = users[socket.id];
+            socket.broadcast.emit('left', name);
             delete users[socket.id];
+            if (name) delete userToSocket[name];
             io.emit('active-users', Object.values(users));
+        }
+    });
+    
+    socket.on('typing', () => {
+        const name = users[socket.id];
+        if (name) {
+            socket.broadcast.emit('typing', name);
+        }
+    });
+    
+    socket.on('stop-typing', () => {
+        const name = users[socket.id];
+        if (name) {
+            socket.broadcast.emit('stop-typing', name);
+        }
+    });
+    
+    socket.on('private-message', ({targetName, message}) => {
+        const senderName = users[socket.id];
+        const targetId = userToSocket[targetName];
+        if (senderName && targetName && targetId && io.sockets.sockets.get(targetId)) {
+            io.to(targetId).emit('private-receive', {message, name: senderName});
+            socket.emit('private-receive', {message, name: senderName, to: targetName, isOwn: true});
         }
     });
 });
